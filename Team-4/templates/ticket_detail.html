@@ -1,0 +1,507 @@
+{% extends "base.html" %}
+
+{% block title %}Ticket Details - IT Help Desk{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- Loading State -->
+    <div id="loading" class="text-center py-12">
+        <i class="fas fa-spinner fa-spin text-4xl text-indigo-600 mb-4"></i>
+        <p class="text-gray-600">Loading ticket details...</p>
+    </div>
+
+    <!-- Ticket Content -->
+    <div id="ticket-content" class="hidden">
+        <!-- Header -->
+        <div class="mb-6 flex items-center justify-between">
+            <button onclick="window.location.href='/tickets'" class="text-gray-600 hover:text-gray-900">
+                <i class="fas fa-arrow-left mr-2"></i>
+                Back to Tickets
+            </button>
+            <div class="flex space-x-3" id="action-buttons">
+                <!-- Action buttons will be inserted here based on role -->
+            </div>
+        </div>
+
+        <!-- Main Ticket Card -->
+        <div class="bg-white rounded-lg shadow-lg overflow-hidden mb-6">
+            <!-- Ticket Header -->
+            <div class="px-6 py-4 border-b border-gray-200 bg-gray-50">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                        <span id="ticket-number" class="font-mono text-lg font-bold text-gray-900"></span>
+                        <span id="priority-badge" class="px-3 py-1 text-xs font-semibold rounded-full"></span>
+                        <span id="status-badge" class="px-3 py-1 text-xs font-semibold rounded-full"></span>
+                    </div>
+                    <div id="sla-timer" class="text-sm"></div>
+                </div>
+            </div>
+
+            <!-- Ticket Body -->
+            <div class="p-6">
+                <h1 id="ticket-title" class="text-2xl font-bold text-gray-900 mb-4"></h1>
+
+                <!-- Meta Information -->
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 p-4 bg-gray-50 rounded-lg">
+                    <div>
+                        <p class="text-xs text-gray-600 mb-1">Category</p>
+                        <p id="ticket-category" class="font-semibold text-gray-900"></p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-gray-600 mb-1">Created By</p>
+                        <p id="ticket-creator" class="font-semibold text-gray-900"></p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-gray-600 mb-1">Created At</p>
+                        <p id="ticket-created" class="font-semibold text-gray-900"></p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-gray-600 mb-1">Last Updated</p>
+                        <p id="ticket-updated" class="font-semibold text-gray-900"></p>
+                    </div>
+                </div>
+
+                <!-- Additional Info -->
+                <div id="additional-info" class="grid grid-cols-2 gap-4 mb-6"></div>
+
+                <!-- Description -->
+                <div class="mb-6">
+                    <h3 class="text-sm font-semibold text-gray-700 mb-2">Description</h3>
+                    <div id="ticket-description" class="text-gray-700 whitespace-pre-wrap bg-gray-50 p-4 rounded-lg"></div>
+                </div>
+
+                <!-- AI Suggestions -->
+                <div id="ai-suggestions" class="hidden mb-6">
+                    <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                        <h3 class="text-sm font-semibold text-blue-900 mb-2 flex items-center">
+                            <i class="fas fa-robot mr-2"></i>
+                            AI-Suggested Solutions
+                        </h3>
+                        <div id="suggestions-content" class="text-sm text-blue-800"></div>
+                    </div>
+                </div>
+
+                <!-- Assigned To -->
+                <div id="assigned-section" class="hidden mb-6">
+                    <h3 class="text-sm font-semibold text-gray-700 mb-2">Assigned To</h3>
+                    <div id="assigned-users" class="flex flex-wrap gap-2"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Comments Section -->
+        <div class="bg-white rounded-lg shadow-lg overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-200 bg-gray-50">
+                <h3 class="text-lg font-semibold text-gray-900">
+                    <i class="fas fa-comments mr-2"></i>
+                    Comments
+                </h3>
+            </div>
+
+            <!-- Comments List -->
+            <div id="comments-list" class="divide-y divide-gray-200">
+                <!-- Comments will be inserted here -->
+            </div>
+
+            <!-- Add Comment Form -->
+            <div class="p-6 bg-gray-50 border-t border-gray-200">
+                <form id="comment-form" class="space-y-4">
+                    <textarea id="comment-content" rows="3" required
+                        class="block w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                        placeholder="Add a comment..."></textarea>
+                    
+                    <div class="flex items-center justify-between">
+                        <div id="internal-comment-toggle" class="hidden flex items-center">
+                            <input type="checkbox" id="is-internal" class="mr-2">
+                            <label for="is-internal" class="text-sm text-gray-700">Internal note (not visible to user)</label>
+                        </div>
+                        <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-semibold transition duration-200">
+                            <i class="fas fa-paper-plane mr-2"></i>
+                            Post Comment
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Update Status Modal -->
+<div id="status-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+        <h3 class="text-lg font-semibold mb-4">Update Ticket Status</h3>
+        <select id="new-status" class="w-full px-4 py-2 border border-gray-300 rounded-lg mb-4">
+            <option value="open">Open</option>
+            <option value="in_progress">In Progress</option>
+            <option value="resolved">Resolved</option>
+            <option value="closed">Closed</option>
+        </select>
+        <div class="flex space-x-3">
+            <button onclick="updateStatus()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-semibold">
+                Update
+            </button>
+            <button onclick="closeStatusModal()" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 rounded-lg font-semibold">
+                Cancel
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Assign Modal -->
+<div id="assign-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+        <h3 class="text-lg font-semibold mb-4">Assign IT Team Members</h3>
+        <div id="it-team-list" class="space-y-2 mb-4">
+            <!-- IT team members will be loaded here -->
+        </div>
+        <div class="flex space-x-3">
+            <button onclick="assignTicket()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-semibold">
+                Assign
+            </button>
+            <button onclick="closeAssignModal()" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 rounded-lg font-semibold">
+                Cancel
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+let ticketId = {{ ticket_id }};
+let currentTicket = null;
+
+async function loadTicket() {
+    try {
+        // Check if user is authenticated
+        const token = localStorage.getItem('access_token');
+        if (!token) {
+            throw new Error('Not authenticated');
+        }
+        
+        const response = await fetch(`/api/tickets/${ticketId}`, {
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            }
+        });
+        
+        if (!response.ok) {
+            let errorMessage = `HTTP ${response.status}`;
+            try {
+                const errorData = await response.json();
+                errorMessage = errorData.detail || errorMessage;
+            } catch {
+                errorMessage = await response.text() || errorMessage;
+            }
+            throw new Error(errorMessage);
+        }
+        
+        currentTicket = await response.json();
+        
+        displayTicket(currentTicket);
+        await loadComments();
+        
+        document.getElementById('loading').classList.add('hidden');
+        document.getElementById('ticket-content').classList.remove('hidden');
+    } catch (error) {
+        console.error('Error loading ticket:', error);
+        
+        let errorMessage = error.message;
+        if (error.message === 'Not authenticated') {
+            errorMessage = 'Please log in to view this ticket';
+            setTimeout(() => {
+                window.location.href = '/';
+            }, 2000);
+        }
+        
+        document.getElementById('loading').innerHTML = `
+            <div class="text-center text-red-600">
+                <i class="fas fa-exclamation-circle text-4xl mb-4"></i>
+                <p>Error loading ticket</p>
+                <p class="text-sm mt-2">${errorMessage}</p>
+                <button onclick="loadTicket()" class="mt-4 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg">Retry</button>
+            </div>
+        `;
+    }
+}
+
+function displayTicket(ticket) {
+    document.getElementById('ticket-number').textContent = ticket.ticket_number;
+    document.getElementById('ticket-title').textContent = ticket.title;
+    document.getElementById('ticket-description').textContent = ticket.description;
+    document.getElementById('ticket-category').textContent = ticket.category;
+    document.getElementById('ticket-creator').textContent = ticket.creator.full_name;
+    document.getElementById('ticket-created').textContent = new Date(ticket.created_at).toLocaleString();
+    document.getElementById('ticket-updated').textContent = new Date(ticket.updated_at).toLocaleString();
+
+    // Priority badge
+    const priorityBadge = document.getElementById('priority-badge');
+    const priorityColors = {
+        critical: 'bg-red-100 text-red-800',
+        high: 'bg-yellow-100 text-yellow-800',
+        medium: 'bg-blue-100 text-blue-800',
+        low: 'bg-green-100 text-green-800'
+    };
+    priorityBadge.className = `px-3 py-1 text-xs font-semibold rounded-full ${priorityColors[ticket.priority] || priorityColors.medium}`;
+    priorityBadge.textContent = ticket.priority.toUpperCase();
+
+    // Status badge
+    const statusBadge = document.getElementById('status-badge');
+    const statusColors = {
+        open: 'bg-yellow-100 text-yellow-800',
+        in_progress: 'bg-blue-100 text-blue-800',
+        resolved: 'bg-green-100 text-green-800',
+        closed: 'bg-gray-100 text-gray-800'
+    };
+    statusBadge.className = `px-3 py-1 text-xs font-semibold rounded-full ${statusColors[ticket.status] || statusColors.open}`;
+    statusBadge.textContent = ticket.status.replace('_', ' ').toUpperCase();
+
+    // Additional info
+    const additionalInfo = [];
+    if (ticket.affected_system) {
+        additionalInfo.push(`<div><p class="text-xs text-gray-600 mb-1">Affected System</p><p class="font-semibold text-gray-900">${ticket.affected_system}</p></div>`);
+    }
+    if (ticket.location) {
+        additionalInfo.push(`<div><p class="text-xs text-gray-600 mb-1">Location</p><p class="font-semibold text-gray-900">${ticket.location}</p></div>`);
+    }
+    if (additionalInfo.length > 0) {
+        document.getElementById('additional-info').innerHTML = additionalInfo.join('');
+    }
+
+    // SLA timer
+    if (ticket.sla_deadline) {
+        const deadline = new Date(ticket.sla_deadline);
+        const now = new Date();
+        const isOverdue = deadline < now;
+        document.getElementById('sla-timer').innerHTML = `
+            <span class="${isOverdue ? 'text-red-600 font-semibold' : 'text-gray-600'}">
+                <i class="fas fa-stopwatch mr-1"></i>
+                SLA: ${new Date(ticket.sla_deadline).toLocaleString()}
+                ${isOverdue ? '<span class="text-red-600 ml-2">(OVERDUE)</span>' : ''}
+            </span>
+        `;
+    }
+
+    // AI suggestions
+    if (ticket.suggested_solutions) {
+        document.getElementById('ai-suggestions').classList.remove('hidden');
+        document.getElementById('suggestions-content').innerHTML = ticket.suggested_solutions.replace(/\n/g, '<br>');
+    }
+
+    // Assigned users
+    if (ticket.assigned_to && ticket.assigned_to.length > 0) {
+        document.getElementById('assigned-section').classList.remove('hidden');
+        document.getElementById('assigned-users').innerHTML = ticket.assigned_to.map(user => `
+            <span class="px-3 py-2 bg-indigo-100 text-indigo-800 rounded-full text-sm font-medium">
+                <i class="fas fa-user mr-1"></i>
+                ${user.full_name}
+            </span>
+        `).join('');
+    }
+
+    // Action buttons based on role
+    const userData = localStorage.getItem('user_data');
+    const user = userData ? JSON.parse(userData) : null;
+    const actionButtons = document.getElementById('action-buttons');
+    
+    if (user.role === 'it_team' || user.role === 'admin') {
+        actionButtons.innerHTML = `
+            <button onclick="showStatusModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-semibold">
+                <i class="fas fa-edit mr-2"></i>
+                Update Status
+            </button>
+            <button onclick="showAssignModal()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-semibold">
+                <i class="fas fa-user-plus mr-2"></i>
+                Assign
+            </button>
+        `;
+        document.getElementById('internal-comment-toggle').classList.remove('hidden');
+    }
+}
+
+async function loadComments() {
+    try {
+        const token = localStorage.getItem('access_token');
+        const response = await fetch(`/api/tickets/${ticketId}/comments`, {
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            }
+        });
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        const comments = await response.json();
+        
+        const container = document.getElementById('comments-list');
+        
+        if (comments.length === 0) {
+            container.innerHTML = `
+                <div class="p-8 text-center text-gray-500">
+                    <i class="fas fa-comment-slash text-4xl mb-2"></i>
+                    <p>No comments yet. Be the first to comment!</p>
+                </div>
+            `;
+            return;
+        }
+        
+        container.innerHTML = comments.map(comment => `
+            <div class="p-6 ${comment.is_internal ? 'bg-yellow-50 border-l-4 border-yellow-400' : ''}">
+                <div class="flex items-start justify-between mb-2">
+                    <div class="flex items-center space-x-2">
+                        <span class="font-semibold text-gray-900">${comment.author.full_name}</span>
+                        <span class="text-xs text-gray-500">${new Date(comment.created_at).toLocaleString()}</span>
+                        ${comment.is_internal ? '<span class="px-2 py-1 text-xs bg-yellow-200 text-yellow-800 rounded-full">Internal</span>' : ''}
+                    </div>
+                </div>
+                <p class="text-gray-700 whitespace-pre-wrap">${comment.content}</p>
+            </div>
+        `).join('');
+    } catch (error) {
+        console.error('Error loading comments:', error);
+    }
+}
+
+document.getElementById('comment-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const content = document.getElementById('comment-content').value;
+    const isInternal = document.getElementById('is-internal')?.checked || false;
+    
+    try {
+        const token = localStorage.getItem('access_token');
+        const response = await fetch(`/api/tickets/${ticketId}/comments`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ content, is_internal: isInternal })
+        });
+        
+        if (response.ok) {
+            document.getElementById('comment-content').value = '';
+            if (document.getElementById('is-internal')) {
+                document.getElementById('is-internal').checked = false;
+            }
+            await loadComments();
+            console.log('Comment added successfully');
+        } else {
+            const errorData = await response.json();
+            console.error('Failed to add comment:', errorData.detail || 'Unknown error');
+        }
+    } catch (error) {
+        console.error('Error adding comment:', error);
+        console.error('Error adding comment:', error);
+    }
+});
+
+function showStatusModal() {
+    document.getElementById('new-status').value = currentTicket.status;
+    document.getElementById('status-modal').classList.remove('hidden');
+}
+
+function closeStatusModal() {
+    document.getElementById('status-modal').classList.add('hidden');
+}
+
+async function updateStatus() {
+    const newStatus = document.getElementById('new-status').value;
+    
+    try {
+        const token = localStorage.getItem('access_token');
+        const response = await fetch(`/api/tickets/${ticketId}`, {
+            method: 'PATCH',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ status: newStatus })
+        });
+        
+        if (response.ok) {
+            console.log('Status updated successfully');
+            closeStatusModal();
+            await loadTicket();
+        } else {
+            const errorData = await response.json();
+            console.error('Failed to update status:', errorData.detail || 'Unknown error');
+        }
+    } catch (error) {
+        console.error('Error updating status:', error);
+        console.error('Error updating status:', error);
+    }
+}
+
+async function showAssignModal() {
+    document.getElementById('assign-modal').classList.remove('hidden');
+    
+    // Load IT team members
+    try {
+        const token = localStorage.getItem('access_token');
+        const response = await fetch('/api/admin/it-team', {
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            }
+        });
+        const itTeam = await response.json();
+        
+        const assignedIds = currentTicket.assigned_to.map(u => u.id);
+        
+        document.getElementById('it-team-list').innerHTML = itTeam.map(member => `
+            <label class="flex items-center space-x-2 p-2 hover:bg-gray-50 rounded cursor-pointer">
+                <input type="checkbox" value="${member.id}" 
+                       ${assignedIds.includes(member.id) ? 'checked' : ''}
+                       class="it-member-checkbox">
+                <span>${member.full_name} (${member.email})</span>
+            </label>
+        `).join('');
+    } catch (error) {
+        console.error('Error loading IT team:', error);
+    }
+}
+
+function closeAssignModal() {
+    document.getElementById('assign-modal').classList.add('hidden');
+}
+
+async function assignTicket() {
+    const checkboxes = document.querySelectorAll('.it-member-checkbox:checked');
+    const userIds = Array.from(checkboxes).map(cb => parseInt(cb.value));
+    
+    try {
+        const token = localStorage.getItem('access_token');
+        const response = await fetch(`/api/tickets/${ticketId}/assign`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ user_ids: userIds })
+        });
+        
+        if (response.ok) {
+            console.log('Ticket assigned successfully');
+            closeAssignModal();
+            await loadTicket();
+        } else {
+            const errorData = await response.json();
+            console.error('Failed to assign ticket:', errorData.detail || 'Unknown error');
+        }
+    } catch (error) {
+        console.error('Error assigning ticket:', error);
+        console.error('Error assigning ticket:', error);
+    }
+}
+
+// Initialize when DOM is loaded
+document.addEventListener('DOMContentLoaded', function() {
+    const token = localStorage.getItem('access_token');
+    if (!token) {
+        window.location.href = '/';
+    } else {
+        loadTicket();
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,317 @@
+{% extends "base.html" %}
+
+{% block title %}All Tickets - IT Help Desk{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-8">
+        <div>
+            <h1 class="text-3xl font-bold text-gray-900">Support Tickets</h1>
+            <p class="text-gray-600 mt-2">Manage and track all support requests</p>
+        </div>
+        <a href="/ticket/create" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-lg font-semibold transition duration-200">
+            <i class="fas fa-plus-circle mr-2"></i>
+            New Ticket
+        </a>
+    </div>
+
+    <!-- Filters -->
+    <div class="bg-white rounded-lg shadow p-6 mb-6">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <!-- Search -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Search</label>
+                <input type="text" id="search" placeholder="Search tickets..."
+                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+            </div>
+
+            <!-- Status Filter -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Status</label>
+                <select id="status-filter" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                    <option value="">All Status</option>
+                    <option value="open">Open</option>
+                    <option value="in_progress">In Progress</option>
+                    <option value="resolved">Resolved</option>
+                    <option value="closed">Closed</option>
+                    <option value="cancelled">Cancelled</option>
+                </select>
+            </div>
+
+            <!-- Priority Filter -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Priority</label>
+                <select id="priority-filter" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                    <option value="">All Priorities</option>
+                    <option value="critical">Critical</option>
+                    <option value="high">High</option>
+                    <option value="medium">Medium</option>
+                    <option value="low">Low</option>
+                </select>
+            </div>
+
+            <!-- Category Filter -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Category</label>
+                <select id="category-filter" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                    <option value="">All Categories</option>
+                    <option value="Hardware">Hardware</option>
+                    <option value="Software">Software</option>
+                    <option value="Network">Network</option>
+                    <option value="Access & Permissions">Access & Permissions</option>
+                    <option value="Email">Email</option>
+                    <option value="Printing">Printing</option>
+                    <option value="VPN">VPN</option>
+                    <option value="Database">Database</option>
+                    <option value="Application Error">Application Error</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="mt-4 flex justify-end">
+            <button onclick="applyFilters()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-semibold transition duration-200">
+                <i class="fas fa-filter mr-2"></i>
+                Apply Filters
+            </button>
+        </div>
+    </div>
+
+    <!-- Tickets List -->
+    <div class="bg-white rounded-lg shadow">
+        <div class="px-6 py-4 border-b border-gray-200">
+            <h3 class="text-lg font-semibold text-gray-900">
+                <i class="fas fa-list text-gray-600 mr-2"></i>
+                Tickets (<span id="total-count">0</span>)
+            </h3>
+        </div>
+        
+        <div id="tickets-container" class="divide-y divide-gray-200">
+            <!-- Loading state -->
+            <div id="loading" class="p-8 text-center">
+                <i class="fas fa-spinner fa-spin text-4xl text-indigo-600 mb-4"></i>
+                <p class="text-gray-600">Loading tickets...</p>
+            </div>
+        </div>
+
+        <!-- Pagination -->
+        <div id="pagination" class="hidden px-6 py-4 border-t border-gray-200 flex items-center justify-between">
+            <div class="text-sm text-gray-600">
+                Showing <span id="showing-from">0</span> to <span id="showing-to">0</span> of <span id="showing-total">0</span> tickets
+            </div>
+            <div class="flex space-x-2" id="pagination-buttons">
+                <!-- Pagination buttons will be inserted here -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentPage = 1;
+let totalPages = 1;
+const pageSize = 20;
+
+// Utility functions
+function getPriorityClass(priority) {
+    const classes = {
+        'critical': 'border-l-4 border-red-500',
+        'high': 'border-l-4 border-orange-500',
+        'medium': 'border-l-4 border-yellow-500',
+        'low': 'border-l-4 border-green-500'
+    };
+    return classes[priority] || '';
+}
+
+function getPriorityBadge(priority) {
+    const badges = {
+        'critical': 'bg-red-100 text-red-800',
+        'high': 'bg-orange-100 text-orange-800',
+        'medium': 'bg-yellow-100 text-yellow-800',
+        'low': 'bg-green-100 text-green-800'
+    };
+    return badges[priority] || 'bg-gray-100 text-gray-800';
+}
+
+function getStatusBadge(status) {
+    const badges = {
+        'open': 'bg-blue-100 text-blue-800',
+        'in_progress': 'bg-yellow-100 text-yellow-800',
+        'resolved': 'bg-green-100 text-green-800',
+        'closed': 'bg-gray-100 text-gray-800',
+        'cancelled': 'bg-red-100 text-red-800'
+    };
+    return badges[status] || 'bg-gray-100 text-gray-800';
+}
+
+function applyFilters() {
+    currentPage = 1;
+    loadTickets(currentPage);
+}
+
+async function loadTickets(page = 1) {
+    const searchEl = document.getElementById('search');
+    const statusEl = document.getElementById('status-filter');
+    const priorityEl = document.getElementById('priority-filter');
+    const categoryEl = document.getElementById('category-filter');
+    
+    const search = searchEl ? searchEl.value : '';
+    const status = statusEl ? statusEl.value : '';
+    const priority = priorityEl ? priorityEl.value : '';
+    const category = categoryEl ? categoryEl.value : '';
+
+    let url = `/api/tickets/?page=${page}&page_size=${pageSize}`;
+    if (search) url += `&search=${encodeURIComponent(search)}`;
+    if (status) url += `&status=${status}`;
+    if (priority) url += `&priority=${priority}`;
+    if (category) url += `&category=${encodeURIComponent(category)}`;
+
+    try {
+        const token = localStorage.getItem('access_token');
+        const response = await fetch(url, {
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            }
+        });
+        
+        if (!response.ok) {
+            const errorText = await response.text();
+            throw new Error(`HTTP ${response.status}: ${errorText}`);
+        }
+        
+        const data = await response.json();
+        console.log('Tickets data:', data);
+        console.log('First ticket:', data.tickets?.[0]);
+
+        displayTickets(data.tickets);
+        updatePagination(data.total, data.page, data.page_size);
+        
+        const totalCountEl = document.getElementById('total-count');
+        if (totalCountEl) {
+            totalCountEl.textContent = data.total;
+        }
+    } catch (error) {
+        console.error('Error loading tickets:', error);
+        const container = document.getElementById('tickets-container');
+        if (container) {
+            container.innerHTML = `
+                <div class="p-8 text-center text-red-600">
+                    <i class="fas fa-exclamation-circle text-4xl mb-4"></i>
+                    <p>Error loading tickets: ${error.message}</p>
+                    <p class="text-sm mt-2">Check console for details</p>
+                </div>
+            `;
+        }
+    }
+}
+
+function displayTickets(tickets) {
+    const container = document.getElementById('tickets-container');
+    const loadingElement = document.getElementById('loading');
+    if (loadingElement) {
+        loadingElement.style.display = 'none';
+    }
+    
+    console.log('Displaying tickets:', tickets);
+
+    if (!tickets || tickets.length === 0) {
+        container.innerHTML = `
+            <div class="p-8 text-center text-gray-500">
+                <i class="fas fa-inbox text-6xl mb-4"></i>
+                <p class="text-lg">No tickets found</p>
+                <p class="text-sm mt-2">Try adjusting your filters or create a new ticket</p>
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = tickets.map(ticket => `
+        <div class="p-6 hover:bg-gray-50 cursor-pointer transition ${getPriorityClass(ticket.priority)}"
+             onclick="window.location.href='/ticket/${ticket.id}'">
+            <div class="flex items-start justify-between">
+                <div class="flex-1">
+                    <!-- Ticket Header -->
+                    <div class="flex items-center space-x-3 mb-3">
+                        <span class="font-mono text-sm font-semibold text-gray-700">${ticket.ticket_number}</span>
+                        <span class="px-3 py-1 text-xs font-semibold rounded-full ${getPriorityBadge(ticket.priority)}">
+                            ${ticket.priority.toUpperCase()}
+                        </span>
+                        <span class="px-3 py-1 text-xs font-semibold rounded-full ${getStatusBadge(ticket.status)}">
+                            ${ticket.status.replace('_', ' ').toUpperCase()}
+                        </span>
+                        ${ticket.assigned_to && ticket.assigned_to.length > 0 ? `
+                            <span class="text-xs text-gray-600">
+                                Assigned to: ${ticket.assigned_to.map(u => u ? (u.full_name || u.username) : 'Unknown').join(', ')}
+                            </span>
+                        ` : ''}
+                    </div>
+                    
+                    <!-- Ticket Title -->
+                    <h3 class="text-lg font-semibold text-gray-900 mb-2">${ticket.title}</h3>
+                    
+                    <!-- Ticket Description -->
+                    <p class="text-gray-600 text-sm mb-3 line-clamp-2">${ticket.description}</p>
+                    
+                    <!-- Ticket Meta -->
+                    <div class="flex items-center space-x-4 text-xs text-gray-500">
+                        <span><i class="fas fa-user mr-1"></i>${ticket.creator ? (ticket.creator.full_name || ticket.creator.username) : 'Unknown'}</span>
+                        <span><i class="fas fa-calendar mr-1"></i>${new Date(ticket.created_at).toLocaleDateString()}</span>
+                        ${ticket.category ? `<span><i class="fas fa-tag mr-1"></i>${ticket.category}</span>` : ''}
+                        ${ticket.sla_deadline ? `<span><i class="fas fa-clock mr-1"></i>SLA: ${new Date(ticket.sla_deadline).toLocaleDateString()}</span>` : ''}
+                    </div>
+                </div>
+                
+                <!-- Ticket Actions -->
+                <div class="flex items-center space-x-2">
+                    <i class="fas fa-chevron-right text-gray-400"></i>
+                </div>
+            </div>
+        </div>
+    `).join('');
+}
+
+function updatePagination(total, page, pageSize) {
+    const totalPages = Math.ceil(total / pageSize);
+    const paginationEl = document.getElementById('pagination');
+    
+    if (!paginationEl || totalPages <= 1) {
+        if (paginationEl) paginationEl.classList.add('hidden');
+        return;
+    }
+    
+    paginationEl.classList.remove('hidden');
+    
+    const showingFromEl = document.getElementById('showing-from');
+    const showingToEl = document.getElementById('showing-to');
+    const showingTotalEl = document.getElementById('showing-total');
+    
+    if (showingFromEl) showingFromEl.textContent = ((page - 1) * pageSize) + 1;
+    if (showingToEl) showingToEl.textContent = Math.min(page * pageSize, total);
+    if (showingTotalEl) showingTotalEl.textContent = total;
+}
+
+// Initialize page
+document.addEventListener('DOMContentLoaded', function() {
+    // Check authentication
+    const token = localStorage.getItem('access_token');
+    if (!token) {
+        window.location.href = '/login';
+        return;
+    }
+    
+    // Load initial tickets
+    loadTickets();
+    
+    // Add search event listener
+    const searchEl = document.getElementById('search');
+    if (searchEl) {
+        searchEl.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                applyFilters();
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

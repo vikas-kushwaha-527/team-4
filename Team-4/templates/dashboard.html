@@ -1,0 +1,260 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - IT Help Desk{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- Header -->
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-gray-900">Dashboard</h1>
+        <p class="text-gray-600 mt-2">Welcome back! Here's your ticket overview.</p>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8" id="stats-container">
+        <div class="bg-white rounded-lg shadow p-6 card-hover">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-gray-600">Total Tickets</p>
+                    <p class="text-3xl font-bold text-gray-900 mt-2" id="total-tickets">0</p>
+                </div>
+                <div class="bg-indigo-100 rounded-full p-3">
+                    <i class="fas fa-ticket-alt text-indigo-600 text-2xl"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow p-6 card-hover">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-gray-600">Open Tickets</p>
+                    <p class="text-3xl font-bold text-yellow-600 mt-2" id="open-tickets">0</p>
+                </div>
+                <div class="bg-yellow-100 rounded-full p-3">
+                    <i class="fas fa-folder-open text-yellow-600 text-2xl"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow p-6 card-hover">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-gray-600">In Progress</p>
+                    <p class="text-3xl font-bold text-blue-600 mt-2" id="progress-tickets">0</p>
+                </div>
+                <div class="bg-blue-100 rounded-full p-3">
+                    <i class="fas fa-spinner text-blue-600 text-2xl"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow p-6 card-hover">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-gray-600">Resolved</p>
+                    <p class="text-3xl font-bold text-green-600 mt-2" id="resolved-tickets">0</p>
+                </div>
+                <div class="bg-green-100 rounded-full p-3">
+                    <i class="fas fa-check-circle text-green-600 text-2xl"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Priority Alerts -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+        <div class="bg-white rounded-lg shadow p-6">
+            <div class="flex items-center mb-4">
+                <i class="fas fa-exclamation-triangle text-red-600 text-xl mr-2"></i>
+                <h3 class="text-lg font-semibold text-gray-900">Critical Tickets</h3>
+            </div>
+            <p class="text-4xl font-bold text-red-600" id="critical-tickets">0</p>
+            <p class="text-sm text-gray-600 mt-2">Requiring immediate attention</p>
+        </div>
+
+        <div class="bg-white rounded-lg shadow p-6">
+            <div class="flex items-center mb-4">
+                <i class="fas fa-chart-pie text-indigo-600 text-xl mr-2"></i>
+                <h3 class="text-lg font-semibold text-gray-900">My Tickets</h3>
+            </div>
+            <p class="text-4xl font-bold text-indigo-600" id="my-tickets">0</p>
+            <p class="text-sm text-gray-600 mt-2" id="my-tickets-label">Tickets you created</p>
+        </div>
+    </div>
+
+    <!-- Recent Tickets -->
+    <div class="bg-white rounded-lg shadow">
+        <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+            <h3 class="text-lg font-semibold text-gray-900">
+                <i class="fas fa-clock text-gray-600 mr-2"></i>
+                Recent Tickets
+            </h3>
+            <a href="/tickets" class="text-indigo-600 hover:text-indigo-800 text-sm font-medium">
+                View All <i class="fas fa-arrow-right ml-1"></i>
+            </a>
+        </div>
+        <div class="p-6">
+            <div id="recent-tickets" class="space-y-4">
+                <div class="text-center py-8 text-gray-500">
+                    <i class="fas fa-spinner fa-spin text-2xl mb-2"></i>
+                    <p>Loading tickets...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Categories Chart -->
+    <div class="bg-white rounded-lg shadow mt-8 p-6">
+        <h3 class="text-lg font-semibold text-gray-900 mb-4">
+            <i class="fas fa-chart-bar text-gray-600 mr-2"></i>
+            Tickets by Category
+        </h3>
+        <div id="categories-chart" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"></div>
+    </div>
+</div>
+
+<script>
+    async function loadDashboard() {
+        try {
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                window.location.href = '/';
+                return;
+            }
+            
+            const response = await fetch('/api/dashboard/stats', {
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                }
+            });
+            
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            const data = await response.json();
+            
+            // Update stats
+            document.getElementById('total-tickets').textContent = data.total_tickets || 0;
+            document.getElementById('open-tickets').textContent = data.open_tickets || 0;
+            document.getElementById('progress-tickets').textContent = data.in_progress_tickets || 0;
+            document.getElementById('resolved-tickets').textContent = data.resolved_tickets || 0;
+            document.getElementById('critical-tickets').textContent = data.critical_tickets || 0;
+            document.getElementById('my-tickets').textContent = data.my_tickets || 0;
+            
+            // Update my tickets label based on role
+            const userData = localStorage.getItem('user_data');
+            const user = userData ? JSON.parse(userData) : null;
+            if (user && user.role === 'it_team') {
+                document.getElementById('my-tickets-label').textContent = 'Assigned to you';
+            }
+            
+            // Display recent tickets
+            displayRecentTickets(data.recent_tickets);
+            
+            // Display categories chart
+            displayCategories(data.tickets_by_category);
+            
+        } catch (error) {
+            console.error('Error loading dashboard:', error);
+        }
+    }
+    
+    function displayRecentTickets(tickets) {
+        const container = document.getElementById('recent-tickets');
+        
+        if (!tickets || tickets.length === 0) {
+            container.innerHTML = `
+                <div class="text-center py-8 text-gray-500">
+                    <i class="fas fa-inbox text-4xl mb-2"></i>
+                    <p>No tickets found</p>
+                </div>
+            `;
+            return;
+        }
+        
+        container.innerHTML = tickets.map(ticket => `
+            <div class="${getPriorityClass(ticket.priority)} rounded-lg p-4 cursor-pointer hover:shadow-md transition"
+                 onclick="window.location.href='/ticket/${ticket.id}'">
+                <div class="flex items-start justify-between">
+                    <div class="flex-1">
+                        <div class="flex items-center space-x-2 mb-2">
+                            <span class="font-mono text-sm text-gray-600">${ticket.ticket_number}</span>
+                            <span class="px-2 py-1 text-xs font-semibold rounded-full ${getPriorityBadge(ticket.priority)}">
+                                ${ticket.priority.toUpperCase()}
+                            </span>
+                            <span class="px-2 py-1 text-xs font-semibold rounded-full ${getStatusBadge(ticket.status)}">
+                                ${ticket.status.replace('_', ' ').toUpperCase()}
+                            </span>
+                        </div>
+                        <h4 class="font-semibold text-gray-900 mb-1">${ticket.title}</h4>
+                        <p class="text-sm text-gray-600 line-clamp-2">${ticket.description}</p>
+                        <div class="flex items-center space-x-4 mt-2 text-xs text-gray-500">
+                            <span><i class="fas fa-tag mr-1"></i>${ticket.category}</span>
+                            <span><i class="fas fa-user mr-1"></i>${ticket.creator.full_name}</span>
+                            <span><i class="fas fa-clock mr-1"></i>${new Date(ticket.created_at).toLocaleString()}</span>
+                        </div>
+                    </div>
+                    <i class="fas fa-chevron-right text-gray-400 ml-4"></i>
+                </div>
+            </div>
+        `).join('');
+    }
+    
+    function displayCategories(categories) {
+        const container = document.getElementById('categories-chart');
+        
+        if (!categories || Object.keys(categories).length === 0) {
+            container.innerHTML = '<p class="text-gray-500 col-span-full text-center">No data available</p>';
+            return;
+        }
+        
+        container.innerHTML = Object.entries(categories).map(([category, count]) => `
+            <div class="bg-gray-50 rounded-lg p-4 text-center">
+                <p class="text-2xl font-bold text-indigo-600">${count}</p>
+                <p class="text-sm text-gray-600 mt-1">${category}</p>
+            </div>
+        `).join('');
+    }
+    
+    function getPriorityBadge(priority) {
+        const colors = {
+            critical: 'bg-red-100 text-red-800',
+            high: 'bg-yellow-100 text-yellow-800',
+            medium: 'bg-blue-100 text-blue-800',
+            low: 'bg-green-100 text-green-800'
+        };
+        return colors[priority] || colors.medium;
+    }
+    
+    function getStatusBadge(status) {
+        const colors = {
+            open: 'bg-yellow-100 text-yellow-800',
+            in_progress: 'bg-blue-100 text-blue-800',
+            resolved: 'bg-green-100 text-green-800',
+            closed: 'bg-gray-100 text-gray-800'
+        };
+        return colors[status] || colors.open;
+    }
+    
+    function getPriorityClass(priority) {
+        const classes = {
+            critical: 'priority-critical',
+            high: 'priority-high',
+            medium: 'priority-medium',
+            low: 'priority-low'
+        };
+        return classes[priority] || classes.medium;
+    }
+    
+    // Load dashboard on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        const token = localStorage.getItem('access_token');
+        if (!token) {
+            window.location.href = '/';
+        } else {
+            loadDashboard();
+        }
+    });
+</script>
+{% endblock %}

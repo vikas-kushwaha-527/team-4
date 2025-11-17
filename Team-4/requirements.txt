@@ -1,0 +1,45 @@
+# Core Framework
+fastapi
+uvicorn[standard]
+python-multipart
+
+# Authentication & Security
+python-jose[cryptography]
+passlib[bcrypt]==1.7.4
+bcrypt==4.0.1
+
+# Database
+sqlalchemy
+alembic
+psycopg2-binary
+pymilvus
+
+# Templates
+jinja2
+
+# AI/LLM
+openai
+litellm
+langgraph
+langchain
+langchain-openai
+langchain-core
+
+# Utilities
+pydantic
+pydantic-settings
+python-dotenv
+email-validator
+
+# Date/Time
+python-dateutil
+
+# Logging
+structlog
+
+# Rate Limiting
+slowapi
+
+# Document Processing
+python-docx
+markdown

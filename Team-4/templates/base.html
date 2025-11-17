@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}IT Help Desk{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        
+        .card-hover:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+        
+        .priority-critical {
+            background: #fee;
+            border-left: 4px solid #ef4444;
+        }
+        
+        .priority-high {
+            background: #fef3c7;
+            border-left: 4px solid #f59e0b;
+        }
+        
+        .priority-medium {
+            background: #dbeafe;
+            border-left: 4px solid #3b82f6;
+        }
+        
+        .priority-low {
+            background: #f0fdf4;
+            border-left: 4px solid #10b981;
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Navigation -->
+    <nav class="bg-white shadow-sm border-b" id="navbar" style="display: none;">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0 flex items-center">
+                        <i class="fas fa-headset text-indigo-600 text-2xl mr-2"></i>
+                        <span class="text-xl font-bold text-gray-900">IT Help Desk</span>
+                    </div>
+                    <div class="hidden md:ml-10 md:flex md:space-x-8">
+                        <a href="/dashboard" class="nav-link text-gray-700 hover:text-indigo-600 px-3 py-2 rounded-md text-sm font-medium">
+                            <i class="fas fa-home mr-1"></i> Dashboard
+                        </a>
+                        <a href="/tickets" class="nav-link text-gray-700 hover:text-indigo-600 px-3 py-2 rounded-md text-sm font-medium">
+                            <i class="fas fa-ticket-alt mr-1"></i> Tickets
+                        </a>
+                        <a href="/ticket/create" class="nav-link text-gray-700 hover:text-indigo-600 px-3 py-2 rounded-md text-sm font-medium">
+                            <i class="fas fa-plus-circle mr-1"></i> New Ticket
+                        </a>
+                        <a href="/chat" class="nav-link text-gray-700 hover:text-indigo-600 px-3 py-2 rounded-md text-sm font-medium">
+                            <i class="fas fa-robot mr-1"></i> AI Assistant
+                        </a>
+                        <a href="/admin" id="admin-link" class="nav-link text-gray-700 hover:text-indigo-600 px-3 py-2 rounded-md text-sm font-medium" style="display: none;">
+                            <i class="fas fa-user-shield mr-1"></i> Admin
+                        </a>
+                    </div>
+                </div>
+                <div class="flex items-center">
+                    <div class="flex items-center space-x-4">
+                        <span class="text-sm text-gray-700">
+                            <i class="fas fa-user-circle mr-1"></i>
+                            <span id="user-name">User</span>
+                        </span>
+                        <span class="px-2 py-1 text-xs font-semibold rounded-full bg-indigo-100 text-indigo-800" id="user-role">User</span>
+                        <button onclick="logout()" class="text-gray-700 hover:text-red-600 px-3 py-2 rounded-md text-sm font-medium">
+                            <i class="fas fa-sign-out-alt mr-1"></i> Logout
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-4 right-4 hidden">
+        <div class="bg-white rounded-lg shadow-lg p-4 max-w-sm">
+            <div class="flex items-start">
+                <div class="flex-shrink-0">
+                    <i id="toast-icon" class="fas fa-check-circle text-green-500 text-xl"></i>
+                </div>
+                <div class="ml-3 w-0 flex-1">
+                    <p id="toast-message" class="text-sm font-medium text-gray-900"></p>
+                </div>
+                <button onclick="hideToast()" class="ml-4 flex-shrink-0 text-gray-400 hover:text-gray-500">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = window.location.origin + '/api';
+        
+        function getToken() {
+            return localStorage.getItem('access_token');
+        }
+        
+        function setToken(token) {
+            localStorage.setItem('access_token', token);
+        }
+        
+        function removeToken() {
+            localStorage.removeItem('access_token');
+            localStorage.removeItem('user_data');
+        }
+        
+        function setUserData(user) {
+            localStorage.setItem('user_data', JSON.stringify(user));
+            updateNavbar(user);
+        }
+        
+        function getUserData() {
+            const data = localStorage.getItem('user_data');
+            return data ? JSON.parse(data) : null;
+        }
+        
+        function updateNavbar(user) {
+            if (user) {
+                document.getElementById('navbar').style.display = 'block';
+                document.getElementById('user-name').textContent = user.full_name;
+                document.getElementById('user-role').textContent = user.role.toUpperCase();
+                
+                if (user.role === 'admin') {
+                    document.getElementById('admin-link').style.display = 'block';
+                }
+            }
+        }
+        
+        async function fetchAPI(endpoint, options = {}) {
+            const token = getToken();
+            const headers = {
+                'Content-Type': 'application/json',
+                ...options.headers
+            };
+            
+            if (token && !options.skipAuth) {
+                headers['Authorization'] = `Bearer ${token}`;
+            }
+            
+            const url = API_BASE + endpoint;
+            
+            const response = await fetch(url, {
+                ...options,
+                headers
+            });
+            
+            if (response.status === 401) {
+                removeToken();
+                window.location.href = '/';
+                return;
+            }
+            
+            return response;
+        }
+        
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            const msg = document.getElementById('toast-message');
+            
+            msg.textContent = message;
+            
+            if (type === 'success') {
+                icon.className = 'fas fa-check-circle text-green-500 text-xl';
+            } else if (type === 'error') {
+                icon.className = 'fas fa-exclamation-circle text-red-500 text-xl';
+            } else if (type === 'info') {
+                icon.className = 'fas fa-info-circle text-blue-500 text-xl';
+            }
+            
+            toast.classList.remove('hidden');
+            setTimeout(hideToast, 4000);
+        }
+        
+        function hideToast() {
+            document.getElementById('toast').classList.add('hidden');
+        }
+        
+        async function logout() {
+            try {
+                await fetchAPI('/auth/logout', { method: 'POST' });
+            } catch (e) {}
+            
+            removeToken();
+            window.location.href = '/';
+        }
+        
+        function checkAuth() {
+            const token = getToken();
+            if (!token && !window.location.pathname.includes('login')) {
+                window.location.href = '/';
+                return false;
+            }
+            
+            if (token) {
+                const user = getUserData();
+                if (user) {
+                    updateNavbar(user);
+                }
+            }
+            
+            return true;
+        }
+        
+        function getPriorityClass(priority) {
+            return `priority-${priority}`;
+        }
+        
+        function getPriorityBadge(priority) {
+            const colors = {
+                critical: 'bg-red-100 text-red-800',
+                high: 'bg-yellow-100 text-yellow-800',
+                medium: 'bg-blue-100 text-blue-800',
+                low: 'bg-green-100 text-green-800'
+            };
+            return colors[priority] || colors.medium;
+        }
+        
+        function getStatusBadge(status) {
+            const colors = {
+                open: 'bg-yellow-100 text-yellow-800',
+                in_progress: 'bg-blue-100 text-blue-800',
+                resolved: 'bg-green-100 text-green-800',
+                closed: 'bg-gray-100 text-gray-800',
+                cancelled: 'bg-red-100 text-red-800'
+            };
+            return colors[status] || colors.open;
+        }
+        
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            return date.toLocaleDateString() + ' ' + date.toLocaleTimeString();
+        }
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.location.pathname !== '/') {
+                checkAuth();
+            }
+        });
+    </script>
+    
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

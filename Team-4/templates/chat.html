@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+
+{% block title %}AI Assistant - IT Help Desk{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- Header -->
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-gray-900">
+            <i class="fas fa-robot text-indigo-600 mr-2"></i>
+            AI Assistant
+        </h1>
+        <p class="text-gray-600 mt-2">Get instant help with IT issues or create tickets</p>
+    </div>
+
+    <!-- Chat Container -->
+    <div class="bg-white rounded-lg shadow-lg overflow-hidden">
+        <!-- Chat Messages -->
+        <div id="chat-messages" class="h-96 overflow-y-auto p-6 space-y-4">
+            <div class="flex items-start space-x-3">
+                <div class="flex-shrink-0 w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center">
+                    <i class="fas fa-robot text-indigo-600"></i>
+                </div>
+                <div class="bg-gray-100 rounded-lg p-3 max-w-xs lg:max-w-md">
+                    <p class="text-sm text-gray-800">Hello! I'm your IT assistant. I can help you with technical issues, create tickets, or search our knowledge base. How can I assist you today?</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chat Input -->
+        <div class="border-t border-gray-200 p-4">
+            <form id="chat-form" class="flex space-x-3">
+                <input type="text" id="chat-input" placeholder="Type your message..." 
+                    class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                <button type="submit" id="send-button" 
+                    class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-semibold transition duration-200">
+                    <i class="fas fa-paper-plane"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+        <button onclick="sendQuickMessage('I need help with my password')" 
+            class="p-4 bg-blue-50 hover:bg-blue-100 rounded-lg text-left transition">
+            <i class="fas fa-key text-blue-600 mb-2"></i>
+            <h3 class="font-semibold text-gray-900">Password Issues</h3>
+            <p class="text-sm text-gray-600">Get help with password reset</p>
+        </button>
+        
+        <button onclick="sendQuickMessage('My computer is running slow')" 
+            class="p-4 bg-green-50 hover:bg-green-100 rounded-lg text-left transition">
+            <i class="fas fa-desktop text-green-600 mb-2"></i>
+            <h3 class="font-semibold text-gray-900">Performance Issues</h3>
+            <p class="text-sm text-gray-600">Computer running slow</p>
+        </button>
+        
+        <button onclick="sendQuickMessage('I cannot connect to VPN')" 
+            class="p-4 bg-purple-50 hover:bg-purple-100 rounded-lg text-left transition">
+            <i class="fas fa-shield-alt text-purple-600 mb-2"></i>
+            <h3 class="font-semibold text-gray-900">VPN Problems</h3>
+            <p class="text-sm text-gray-600">Connection issues</p>
+        </button>
+    </div>
+</div>
+
+<script>
+let isTyping = false;
+
+document.getElementById('chat-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const input = document.getElementById('chat-input');
+    const message = input.value.trim();
+    
+    if (!message || isTyping) return;
+    
+    input.value = '';
+    addMessage(message, 'user');
+    
+    try {
+        isTyping = true;
+        showTypingIndicator();
+        
+        const token = localStorage.getItem('access_token');
+        const response = await fetch('/api/chat/chat', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ message })
+        });
+        
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        
+        const data = await response.json();
+        hideTypingIndicator();
+        addMessage(data.response, 'bot');
+        
+    } catch (error) {
+        console.error('Error:', error);
+        hideTypingIndicator();
+        addMessage('Sorry, I encountered an error. Please try again.', 'bot');
+    } finally {
+        isTyping = false;
+    }
+});
+
+function addMessage(message, sender) {
+    const messagesContainer = document.getElementById('chat-messages');
+    const messageDiv = document.createElement('div');
+    messageDiv.className = 'flex items-start space-x-3';
+    
+    if (sender === 'user') {
+        messageDiv.className += ' justify-end';
+        messageDiv.innerHTML = `
+            <div class="bg-indigo-600 text-white rounded-lg p-3 max-w-xs lg:max-w-md">
+                <p class="text-sm">${message}</p>
+            </div>
+            <div class="flex-shrink-0 w-8 h-8 bg-gray-300 rounded-full flex items-center justify-center">
+                <i class="fas fa-user text-gray-600"></i>
+            </div>
+        `;
+    } else {
+        messageDiv.innerHTML = `
+            <div class="flex-shrink-0 w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center">
+                <i class="fas fa-robot text-indigo-600"></i>
+            </div>
+            <div class="bg-gray-100 rounded-lg p-3 max-w-xs lg:max-w-md">
+                <p class="text-sm text-gray-800">${message.replace(/\n/g, '<br>')}</p>
+            </div>
+        `;
+    }
+    
+    messagesContainer.appendChild(messageDiv);
+    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+}
+
+function showTypingIndicator() {
+    const messagesContainer = document.getElementById('chat-messages');
+    const typingDiv = document.createElement('div');
+    typingDiv.id = 'typing-indicator';
+    typingDiv.className = 'flex items-start space-x-3';
+    typingDiv.innerHTML = `
+        <div class="flex-shrink-0 w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center">
+            <i class="fas fa-robot text-indigo-600"></i>
+        </div>
+        <div class="bg-gray-100 rounded-lg p-3">
+            <div class="flex space-x-1">
+                <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
+                <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0.1s"></div>
+                <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+            </div>
+        </div>
+    `;
+    messagesContainer.appendChild(typingDiv);
+    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+}
+
+function hideTypingIndicator() {
+    const typingIndicator = document.getElementById('typing-indicator');
+    if (typingIndicator) {
+        typingIndicator.remove();
+    }
+}
+
+function sendQuickMessage(message) {
+    document.getElementById('chat-input').value = message;
+    document.getElementById('chat-form').dispatchEvent(new Event('submit'));
+}
+
+// Initialize
+document.addEventListener('DOMContentLoaded', function() {
+    const token = localStorage.getItem('access_token');
+    if (!token) {
+        window.location.href = '/';
+    }
+});
+</script>
+{% endblock %}

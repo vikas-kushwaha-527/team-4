@@ -1,0 +1,62 @@
+models:
+  ticket_classifier:
+    name: "gpt-4o"
+    temperature: 0.7
+    max_tokens: 500
+    
+  ticket_priority:
+    name: "gpt-4o"
+    temperature: 0.7
+    max_tokens: 300
+    
+  solution_suggester:
+    name: "gpt-4o"
+    temperature: 0.7
+    max_tokens: 1000
+
+categories:
+  - Hardware
+  - Software
+  - Network
+  - Access & Permissions
+  - Email
+  - Printing
+  - VPN
+  - Database
+  - Application Error
+  - Other
+
+priorities:
+  critical:
+    level: 1
+    sla_hours: 1
+    description: "System down or critical business impact"
+  high:
+    level: 2
+    sla_hours: 4
+    description: "Significant impact on productivity"
+  medium:
+    level: 3
+    sla_hours: 24
+    description: "Moderate impact, workaround available"
+  low:
+    level: 4
+    sla_hours: 72
+    description: "Minor issue or enhancement request"
+
+teams:
+  hardware_team:
+    name: "Hardware Support"
+    specialties: ["Hardware", "Printing"]
+  
+  software_team:
+    name: "Software Support"
+    specialties: ["Software", "Application Error"]
+  
+  network_team:
+    name: "Network & Infrastructure"
+    specialties: ["Network", "VPN", "Email"]
+  
+  access_team:
+    name: "Access Management"
+    specialties: ["Access & Permissions", "Database"]
